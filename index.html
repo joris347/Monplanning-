@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MonPlanning 💪</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FF6B2B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MonPlanning">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --orange: #FF6B2B;
+    --yellow: #FFD600;
+    --green: #00E5A0;
+    --blue: #4B6EFF;
+    --pink: #FF4D8D;
+    --purple: #9B5FFF;
+    --bg: #0F0F13;
+    --card: #1A1A22;
+    --card2: #22222E;
+    --text: #F5F5F0;
+    --muted: #6B6B80;
+    --border: #2E2E3E;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated gradient blobs */
+  .blob-bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  }
+  .blob {
+    position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.12;
+    animation: blobmove 12s ease-in-out infinite alternate;
+  }
+  .blob1 { width: 400px; height: 400px; background: var(--orange); top: -100px; left: -100px; animation-delay: 0s; }
+  .blob2 { width: 350px; height: 350px; background: var(--blue); bottom: -80px; right: -80px; animation-delay: 3s; }
+  .blob3 { width: 300px; height: 300px; background: var(--green); top: 40%; left: 50%; animation-delay: 6s; }
+  @keyframes blobmove {
+    0% { transform: translate(0,0) scale(1); }
+    100% { transform: translate(40px, 30px) scale(1.1); }
+  }
+
+  .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: env(safe-area-inset-top, 20px) 16px calc(60px + env(safe-area-inset-bottom, 0px)); padding-top: max(20px, env(safe-area-inset-top)); }
+
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 24px 0 32px;
+  }
+  .logo {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--orange); }
+  .date-badge {
+    background: var(--card); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 20px; font-size: 0.82rem; color: var(--muted);
+  }
+
+  /* NAV TABS */
+  .tabs {
+    display: flex; gap: 8px; margin-bottom: 28px;
+    background: var(--card); border-radius: 16px; padding: 6px;
+  }
+  .tab {
+    flex: 1; padding: 10px; border: none; border-radius: 12px;
+    background: transparent; color: var(--muted);
+    font-family: 'DM Sans', sans-serif; font-size: 0.88rem; font-weight: 500;
+    cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .tab.active {
+    background: var(--card2); color: var(--text);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+  }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* SECTIONS */
+  .section { display: none; animation: fadeIn 0.3s ease; }
+  .section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.6rem; font-weight: 800; margin-bottom: 20px;
+    letter-spacing: -0.5px;
+  }
+  .section-title .accent { 
+    display: inline-block; padding: 2px 10px; border-radius: 8px; margin-right: 4px;
+  }
+
+  /* WEEKLY PLANNING */
+  .week-grid { display: flex; flex-direction: column; gap: 10px; }
+  .day-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+  }
+  .day-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; cursor: pointer;
+  }
+  .day-name {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 700; font-size: 1rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .day-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .day-slots {
+    padding: 0 16px 14px; display: none;
+    flex-direction: column; gap: 8px;
+  }
+  .day-card.open .day-slots { display: flex; }
+  .day-card.open .chevron { transform: rotate(180deg); }
+  .chevron { transition: transform 0.2s; color: var(--muted); font-size: 0.9rem; }
+
+  .slot {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card2); border-radius: 10px; padding: 10px 12px;
+    border: 1px solid transparent; transition: border-color 0.2s;
+  }
+  .slot:hover { border-color: var(--border); }
+  .slot-time { font-size: 0.78rem; color: var(--muted); min-width: 70px; }
+  .slot-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+  }
+  .slot-input::placeholder { color: var(--muted); }
+  .slot-type {
+    padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600;
+    cursor: pointer; border: none; font-family: 'DM Sans', sans-serif;
+  }
+
+  .add-slot-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: transparent; border: 1px dashed var(--border);
+    color: var(--muted); border-radius: 10px; padding: 8px 12px;
+    cursor: pointer; font-size: 0.82rem; width: 100%;
+    transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+  }
+  .add-slot-btn:hover { border-color: var(--orange); color: var(--orange); }
+
+  /* GYM TRACKER */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 18px; text-align: center;
+  }
+  .stat-number {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 2.2rem; font-weight: 800; line-height: 1;
+  }
+  .stat-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+  .seance-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+  .seance-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .seance-emoji { font-size: 1.4rem; }
+  .seance-info { flex: 1; }
+  .seance-title { font-weight: 600; font-size: 0.95rem; }
+  .seance-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .seance-badge {
+    padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600;
+  }
+  .delete-btn {
+    background: transparent; border: none; color: var(--muted);
+    cursor: pointer; font-size: 1rem; padding: 4px; border-radius: 6px;
+    transition: color 0.2s;
+  }
+  .delete-btn:hover { color: var(--pink); }
+
+  /* ADD GYM SESSION FORM */
+  .gym-form {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; margin-bottom: 20px;
+  }
+  .gym-form h3 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 700; margin-bottom: 14px; font-size: 1rem;
+  }
+  .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .form-input {
+    flex: 1; min-width: 120px; background: var(--card2); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif; outline: none; transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: var(--green); }
+  .form-select {
+    background: var(--card2); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif; outline: none; cursor: pointer;
+  }
+  .btn-primary {
+    width: 100%; padding: 12px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, var(--green), var(--blue));
+    color: #fff; font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 700; font-size: 1rem; cursor: pointer;
+    transition: opacity 0.2s; letter-spacing: 0.3px;
+  }
+  .btn-primary:hover { opacity: 0.9; }
+
+  /* OBJECTIFS */
+  .obj-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+  .obj-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px;
+  }
+  .obj-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .obj-check {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border); display: flex; align-items: center;
+    justify-content: center; cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+  }
+  .obj-check.done { background: var(--green); border-color: var(--green); }
+  .obj-text { font-weight: 500; font-size: 0.95rem; flex: 1; }
+  .obj-text.done { text-decoration: line-through; color: var(--muted); }
+  .obj-progress-bar {
+    height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden;
+  }
+  .obj-progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .obj-progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+
+  .add-obj-form {
+    display: flex; gap: 8px;
+  }
+  .add-obj-form input {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 14px; border-radius: 10px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.88rem; outline: none;
+  }
+  .add-obj-form input:focus { border-color: var(--yellow); }
+  .btn-icon {
+    padding: 10px 18px; border: none; border-radius: 10px;
+    background: var(--yellow); color: #000; font-weight: 700;
+    cursor: pointer; font-size: 1rem; transition: opacity 0.2s;
+  }
+  .btn-icon:hover { opacity: 0.85; }
+
+  /* TEMPS LIBRE */
+  .libre-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .libre-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 18px; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .libre-card::before {
+    content: ''; position: absolute; inset: 0; opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .libre-card:hover::before { opacity: 1; }
+  .libre-card:hover { transform: translateY(-2px); }
+  .libre-card .card-icon { font-size: 2rem; margin-bottom: 10px; }
+  .libre-card .card-title { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1rem; }
+  .libre-card .card-desc { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  .libre-card .card-count {
+    position: absolute; top: 14px; right: 14px;
+    background: var(--card2); border-radius: 8px; padding: 2px 8px;
+    font-size: 0.78rem; font-weight: 600;
+  }
+
+  .libre-activity-list { display: flex; flex-direction: column; gap: 8px; }
+  .libre-activity {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px;
+    animation: fadeIn 0.3s ease;
+  }
+  .libre-activity-icon { font-size: 1.3rem; }
+  .libre-activity-text { flex: 1; font-size: 0.9rem; }
+  .libre-activity-time { font-size: 0.75rem; color: var(--muted); }
+
+  /* MOTIVATION BANNER */
+  .motivation-banner {
+    background: linear-gradient(135deg, var(--orange), var(--pink));
+    border-radius: 20px; padding: 20px 24px; margin-bottom: 24px;
+    display: flex; align-items: center; gap: 16px;
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,43,0.2); }
+    50% { box-shadow: 0 0 30px 8px rgba(255,107,43,0.15); }
+  }
+  .motivation-text { flex: 1; }
+  .motivation-text h2 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.1rem; font-weight: 800; margin-bottom: 2px;
+  }
+  .motivation-text p { font-size: 0.82rem; opacity: 0.85; }
+  .motivation-emoji { font-size: 2.5rem; }
+
+  /* COLORS */
+  .c-orange { color: var(--orange); }
+  .c-green { color: var(--green); }
+  .c-blue { color: var(--blue); }
+  .c-yellow { color: var(--yellow); }
+  .c-pink { color: var(--pink); }
+  .bg-orange { background: rgba(255,107,43,0.15); color: var(--orange); }
+  .bg-green { background: rgba(0,229,160,0.15); color: var(--green); }
+  .bg-blue { background: rgba(75,110,255,0.15); color: var(--blue); }
+  .bg-yellow { background: rgba(255,214,0,0.15); color: var(--yellow); }
+  .bg-pink { background: rgba(255,77,141,0.15); color: var(--pink); }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* Responsive */
+  @media (max-width: 500px) {
+    .stats-row { grid-template-columns: repeat(3,1fr); gap: 8px; }
+    .stat-number { font-size: 1.6rem; }
+    .libre-grid { grid-template-columns: 1fr 1fr; }
+    .tabs { gap: 4px; }
+    .tab { font-size: 0.75rem; padding: 8px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="blob-bg">
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="logo">Mon<span>Planning</span> 💪</div>
+    <div class="date-badge" id="currentDate"></div>
+  </header>
+
+  <!-- MOTIVATION BANNER -->
+  <div class="motivation-banner" id="motivationBanner">
+    <div class="motivation-text">
+      <h2 id="motivationMsg">Chaque séance compte !</h2>
+      <p id="motivationSub">Tu construis ta meilleure version chaque jour 🔥</p>
+    </div>
+    <div class="motivation-emoji" id="motivationEmoji">🏋️</div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('planning')">📅 Planning</button>
+    <button class="tab" onclick="showTab('salle')">🏋️ Salle</button>
+    <button class="tab" onclick="showTab('objectifs')">🎯 Objectifs</button>
+    <button class="tab" onclick="showTab('libre')">⏳ Temps libre</button>
+  </div>
+
+  <!-- ===== PLANNING SECTION ===== -->
+  <div class="section active" id="tab-planning">
+    <div class="section-title">
+      <span class="accent bg-blue">📅</span> Semaine
+    </div>
+    <div class="week-grid" id="weekGrid"></div>
+  </div>
+
+  <!-- ===== SALLE SECTION ===== -->
+  <div class="section" id="tab-salle">
+    <div class="section-title">
+      <span class="accent bg-orange">🏋️</span> Suivi salle
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-number c-green" id="statWeek">0</div>
+        <div class="stat-label">Cette semaine</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number c-orange" id="statMonth">0</div>
+        <div class="stat-label">Ce mois</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number c-blue" id="statTotal">0</div>
+        <div class="stat-label">Total</div>
+      </div>
+    </div>
+
+    <div class="gym-form">
+      <h3>➕ Ajouter une séance</h3>
+      <div class="form-row">
+        <input class="form-input" id="gymDate" type="date">
+        <select class="form-select" id="gymType">
+          <option value="Musculation 💪">Musculation 💪</option>
+          <option value="Cardio 🏃">Cardio 🏃</option>
+          <option value="Full Body 🔥">Full Body 🔥</option>
+          <option value="Dos / Biceps 🦾">Dos / Biceps 🦾</option>
+          <option value="Chest / Triceps 💥">Chest / Triceps 💥</option>
+          <option value="Jambes 🦵">Jambes 🦵</option>
+          <option value="Natation 🏊">Natation 🏊</option>
+          <option value="Autre 🌟">Autre 🌟</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <input class="form-input" id="gymDuration" type="number" placeholder="Durée (min)" min="1">
+        <input class="form-input" id="gymNote" type="text" placeholder="Note (optionnel)">
+      </div>
+      <button class="btn-primary" onclick="addSeance()">Enregistrer la séance 🏆</button>
+    </div>
+
+    <div class="seance-list" id="seanceList"></div>
+  </div>
+
+  <!-- ===== OBJECTIFS SECTION ===== -->
+  <div class="section" id="tab-objectifs">
+    <div class="section-title">
+      <span class="accent bg-yellow">🎯</span> Objectifs
+    </div>
+
+    <div class="obj-list" id="objList"></div>
+    <div class="divider"></div>
+    <div class="add-obj-form">
+      <input type="text" id="objInput" placeholder="Nouvel objectif..." onkeypress="if(event.key==='Enter')addObjectif()">
+      <button class="btn-icon" onclick="addObjectif()">+</button>
+    </div>
+  </div>
+
+  <!-- ===== TEMPS LIBRE SECTION ===== -->
+  <div class="section" id="tab-libre">
+    <div class="section-title">
+      <span class="accent bg-pink">⏳</span> Temps libre
+    </div>
+
+    <div class="libre-grid">
+      <div class="libre-card" onclick="addLibreActivity('Salle de sport 🏋️', '1h')">
+        <div class="card-icon">🏋️</div>
+        <div class="card-title">Salle</div>
+        <div class="card-desc">Go muscler !</div>
+      </div>
+      <div class="libre-card" onclick="addLibreActivity('Course à pied 🏃', '30min')">
+        <div class="card-icon">🏃</div>
+        <div class="card-title">Running</div>
+        <div class="card-desc">Cardio dehors</div>
+      </div>
+      <div class="libre-card" onclick="addLibreActivity('Récupération 😴', '20min')">
+        <div class="card-icon">😴</div>
+        <div class="card-title">Récup</div>
+        <div class="card-desc">Étirements / repos</div>
+      </div>
+      <div class="libre-card" onclick="addLibreActivity('Loisirs 🎮', '1h')">
+        <div class="card-icon">🎮</div>
+        <div class="card-title">Loisirs</div>
+        <div class="card-desc">Temps pour toi</div>
+      </div>
+    </div>
+
+    <div class="section-title" style="font-size:1rem; margin-bottom:12px;">Activités enregistrées</div>
+    <div class="libre-activity-list" id="libreList">
+      <div style="color:var(--muted); font-size:0.85rem; text-align:center; padding:20px;">
+        Clique sur une activité ci-dessus pour l'enregistrer
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+let data = JSON.parse(localStorage.getItem('monplanning') || '{}');
+if (!data.seances) data.seances = [];
+if (!data.objectifs) data.objectifs = [];
+if (!data.planning) data.planning = {};
+if (!data.libre) data.libre = [];
+
+function save() { localStorage.setItem('monplanning', JSON.stringify(data)); }
+
+// ===== TABS =====
+function showTab(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ===== DATE =====
+const days = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const months = ['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
+const now = new Date();
+document.getElementById('currentDate').textContent = days[now.getDay()] + ' ' + now.getDate() + ' ' + months[now.getMonth()];
+
+// ===== MOTIVATION =====
+const motivations = [
+  { msg: "Chaque séance compte !", sub: "Tu construis ta meilleure version chaque jour 🔥", emoji: "🏋️" },
+  { msg: "La régularité, c'est la clé !", sub: "Pas besoin d'être parfait, juste constant 💪", emoji: "🔑" },
+  { msg: "Ton seul concurrent, c'est toi !", sub: "Bats tes propres records aujourd'hui 🎯", emoji: "🚀" },
+  { msg: "Chaque effort te rapproche du but !", sub: "Continue, tu vas y arriver ! 💥", emoji: "⚡" },
+];
+const m = motivations[Math.floor(Math.random() * motivations.length)];
+document.getElementById('motivationMsg').textContent = m.msg;
+document.getElementById('motivationSub').textContent = m.sub;
+document.getElementById('motivationEmoji').textContent = m.emoji;
+
+// ===== PLANNING HEBDO =====
+const dayNames = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const dayColors = ['#FF6B2B','#FFD600','#00E5A0','#4B6EFF','#FF4D8D','#9B5FFF','#FF8C42'];
+const slotTypes = [
+  { label: 'Salle', cls: 'bg-green' },
+  { label: 'Libre', cls: 'bg-blue' },
+  { label: 'Boulot', cls: 'bg-orange' },
+  { label: 'Autre', cls: 'bg-pink' },
+];
+
+function renderPlanning() {
+  const grid = document.getElementById('weekGrid');
+  grid.innerHTML = '';
+  dayNames.forEach((day, i) => {
+    const slots = (data.planning[day] || []);
+    const card = document.createElement('div');
+    card.className = 'day-card';
+    if (i === (now.getDay() + 6) % 7) card.classList.add('open');
+
+    const slotsHtml = slots.map((s, si) => `
+      <div class="slot">
+        <span class="slot-time">${s.time || ''}</span>
+        <input class="slot-input" value="${s.text}" placeholder="Activité..." 
+          onchange="updateSlot('${day}',${si},'text',this.value)">
+        <button class="slot-type ${s.typeIdx !== undefined ? slotTypes[s.typeIdx].cls : 'bg-blue'}"
+          onclick="cycleSlotType('${day}',${si},this)">
+          ${s.typeIdx !== undefined ? slotTypes[s.typeIdx].label : slotTypes[0].label}
+        </button>
+        <button class="delete-btn" onclick="deleteSlot('${day}',${si})">✕</button>
+      </div>
+    `).join('');
+
+    card.innerHTML = `
+      <div class="day-header" onclick="toggleDay(this)">
+        <div class="day-name">
+          <div class="day-dot" style="background:${dayColors[i]}"></div>
+          ${day}
+          ${slots.length ? `<span style="font-size:0.75rem;color:var(--muted);font-weight:400">${slots.length} activité${slots.length>1?'s':''}</span>` : ''}
+        </div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="day-slots">
+        ${slotsHtml}
+        <button class="add-slot-btn" onclick="addSlot('${day}')">+ Ajouter un créneau</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function toggleDay(header) { header.closest('.day-card').classList.toggle('open'); }
+
+function addSlot(day) {
+  if (!data.planning[day]) data.planning[day] = [];
+  const t = new Date();
+  const hh = String(t.getHours()).padStart(2,'0');
+  const mm = String(t.getMinutes()).padStart(2,'0');
+  data.planning[day].push({ time: hh+':'+mm, text: '', typeIdx: 0 });
+  save(); renderPlanning();
+  // Keep open
+  setTimeout(() => {
+    const cards = document.querySelectorAll('.day-card');
+    dayNames.forEach((d,i) => { if (d===day) cards[i].classList.add('open'); });
+  }, 10);
+}
+
+function updateSlot(day, idx, key, val) {
+  if (!data.planning[day]) return;
+  data.planning[day][idx][key] = val;
+  save();
+}
+
+function cycleSlotType(day, idx, btn) {
+  if (!data.planning[day]) return;
+  const cur = data.planning[day][idx].typeIdx || 0;
+  const next = (cur + 1) % slotTypes.length;
+  data.planning[day][idx].typeIdx = next;
+  btn.textContent = slotTypes[next].label;
+  btn.className = 'slot-type ' + slotTypes[next].cls;
+  save();
+}
+
+function deleteSlot(day, idx) {
+  data.planning[day].splice(idx, 1);
+  save(); renderPlanning();
+  setTimeout(() => {
+    const cards = document.querySelectorAll('.day-card');
+    dayNames.forEach((d,i) => { if (d===day) cards[i].classList.add('open'); });
+  }, 10);
+}
+
+renderPlanning();
+
+// ===== SÉANCES =====
+document.getElementById('gymDate').value = now.toISOString().split('T')[0];
+
+function addSeance() {
+  const date = document.getElementById('gymDate').value;
+  const type = document.getElementById('gymType').value;
+  const duration = document.getElementById('gymDuration').value;
+  const note = document.getElementById('gymNote').value;
+  if (!date || !duration) return alert('Remplis la date et la durée !');
+  data.seances.unshift({ date, type, duration: parseInt(duration), note, id: Date.now() });
+  save();
+  document.getElementById('gymDuration').value = '';
+  document.getElementById('gymNote').value = '';
+  renderSeances();
+}
+
+function deleteSeance(id) {
+  data.seances = data.seances.filter(s => s.id !== id);
+  save(); renderSeances();
+}
+
+function renderSeances() {
+  const list = document.getElementById('seanceList');
+  const thisWeekStart = new Date(now);
+  thisWeekStart.setDate(now.getDate() - now.getDay() + 1);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  let week = 0, month = 0;
+  data.seances.forEach(s => {
+    const d = new Date(s.date);
+    if (d >= thisWeekStart) week++;
+    if (d >= monthStart) month++;
+  });
+  document.getElementById('statWeek').textContent = week;
+  document.getElementById('statMonth').textContent = month;
+  document.getElementById('statTotal').textContent = data.seances.length;
+
+  if (!data.seances.length) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px;font-size:0.85rem;">Aucune séance enregistrée. Go ! 💪</div>';
+    return;
+  }
+  list.innerHTML = data.seances.slice(0,10).map(s => {
+    const d = new Date(s.date);
+    const dateStr = d.getDate() + ' ' + months[d.getMonth()];
+    return `
+      <div class="seance-item">
+        <span class="seance-emoji">${s.type.includes('Cardio') ? '🏃' : s.type.includes('Natation') ? '🏊' : '🏋️'}</span>
+        <div class="seance-info">
+          <div class="seance-title">${s.type}</div>
+          <div class="seance-meta">${dateStr} · ${s.duration} min${s.note ? ' · ' + s.note : ''}</div>
+        </div>
+        <span class="seance-badge bg-green">${s.duration}min</span>
+        <button class="delete-btn" onclick="deleteSeance(${s.id})">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+renderSeances();
+
+// ===== OBJECTIFS =====
+const objColors = ['bg-orange','bg-green','bg-blue','bg-yellow','bg-pink'];
+
+function addObjectif() {
+  const input = document.getElementById('objInput');
+  const text = input.value.trim();
+  if (!text) return;
+  data.objectifs.push({ id: Date.now(), text, done: false, progress: 0 });
+  save(); input.value = ''; renderObjectifs();
+}
+
+function toggleObj(id) {
+  const o = data.objectifs.find(x => x.id === id);
+  if (o) { o.done = !o.done; o.progress = o.done ? 100 : o.progress; }
+  save(); renderObjectifs();
+}
+
+function updateProgress(id, val) {
+  const o = data.objectifs.find(x => x.id === id);
+  if (o) { o.progress = parseInt(val); o.done = o.progress === 100; }
+  save(); renderObjectifs();
+}
+
+function deleteObj(id) {
+  data.objectifs = data.objectifs.filter(x => x.id !== id);
+  save(); renderObjectifs();
+}
+
+function renderObjectifs() {
+  const list = document.getElementById('objList');
+  if (!data.objectifs.length) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px;font-size:0.85rem;">Ajoute ton premier objectif ! 🎯</div>';
+    return;
+  }
+  list.innerHTML = data.objectifs.map((o, i) => `
+    <div class="obj-item">
+      <div class="obj-top">
+        <div class="obj-check ${o.done ? 'done' : ''}" onclick="toggleObj(${o.id})">
+          ${o.done ? '✓' : ''}
+        </div>
+        <div class="obj-text ${o.done ? 'done' : ''}">${o.text}</div>
+        <button class="delete-btn" onclick="deleteObj(${o.id})">✕</button>
+      </div>
+      <div class="obj-progress-bar">
+        <div class="obj-progress-fill ${objColors[i % objColors.length]}" 
+          style="width:${o.progress}%; background:${['#FF6B2B','#00E5A0','#4B6EFF','#FFD600','#FF4D8D'][i%5]}"></div>
+      </div>
+      <div class="obj-progress-label">
+        <span>Progression</span>
+        <span>${o.progress}%</span>
+      </div>
+      <input type="range" min="0" max="100" value="${o.progress}" 
+        style="width:100%;margin-top:6px;accent-color:${['#FF6B2B','#00E5A0','#4B6EFF','#FFD600','#FF4D8D'][i%5]}"
+        oninput="updateProgress(${o.id},this.value)">
+    </div>
+  `).join('');
+}
+renderObjectifs();
+
+// ===== TEMPS LIBRE =====
+function addLibreActivity(label, duration) {
+  data.libre.unshift({ label, duration, time: new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}), id: Date.now() });
+  if (data.libre.length > 20) data.libre.pop();
+  save(); renderLibre();
+}
+
+function renderLibre() {
+  const list = document.getElementById('libreList');
+  if (!data.libre.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px;">Clique sur une activité ci-dessus pour l\'enregistrer</div>';
+    return;
+  }
+  const icons = { 'Salle': '🏋️', 'Running': '🏃', 'Récup': '😴', 'Loisirs': '🎮' };
+  list.innerHTML = data.libre.map(a => `
+    <div class="libre-activity">
+      <span class="libre-activity-icon">${a.label.split(' ')[1] || '⏱️'}</span>
+      <span class="libre-activity-text">${a.label}</span>
+      <span class="libre-activity-time">${a.time} · ${a.duration}</span>
+      <button class="delete-btn" onclick="deleteLibre(${a.id})">✕</button>
+    </div>
+  `).join('');
+}
+
+function deleteLibre(id) {
+  data.libre = data.libre.filter(x => x.id !== id);
+  save(); renderLibre();
+}
+renderLibre();
+
+// ===== SERVICE WORKER (PWA) =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
